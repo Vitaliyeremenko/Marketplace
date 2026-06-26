@@ -1,0 +1,245 @@
+services:
+  gateway-service:
+    build:
+      context: ./services/gateway-service
+    container_name: orderplatform-gateway-service
+    environment:
+      PORT: 3000
+      ORDER_SERVICE_URL: http://order-service:3001
+      CATALOG_SERVICE_URL: http://catalog-service:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - order-service
+      - catalog-service
+
+  order-service:
+    build:
+      context: ./services/order-service
+    container_name: orderplatform-order-service
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgresql://order_user:order_password@order-db:5432/order_db
+      RABBITMQ_URL: amqp://orderplatform:orderplatform@rabbitmq:5672
+    ports:
+      - "3001:3001"
+    depends_on:
+      order-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  catalog-service:
+    build:
+      context: ./services/catalog-service
+    container_name: orderplatform-catalog-service
+    environment:
+      PORT: 8000
+      MONGODB_URL: mongodb://catalog_user:catalog_password@catalog-db:27017/catalog_db?authSource=admin
+      MONGODB_DATABASE: catalog_db
+    ports:
+      - "3002:8000"
+    depends_on:
+      - catalog-db
+
+  payment-service:
+    build:
+      context: ./services/payment-service
+    container_name: orderplatform-payment-service
+    environment:
+      PORT: 8000
+      DATABASE_URL: postgresql://payment_user:payment_password@payment-db:5432/payment_db
+      RABBITMQ_URL: amqp://orderplatform:orderplatform@rabbitmq:5672
+      BANK1_URL: http://bank1-service:8000
+      BANK1_CIRCUIT_FAILURE_THRESHOLD: 2
+      BANK1_CIRCUIT_RESET_TIMEOUT_SECONDS: 5
+    ports:
+      - "3003:8000"
+    depends_on:
+      payment-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      bank1-service:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  bank1-service:
+    build:
+      context: ./services/bank1-service
+    container_name: orderplatform-bank1-service
+    ports:
+      - "3005:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+    container_name: orderplatform-notification-service
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgresql://notification_user:notification_password@notification-db:5432/notification_db
+      RABBITMQ_URL: amqp://orderplatform:orderplatform@rabbitmq:5672
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      NOTIFICATION_FROM_EMAIL: no-reply@orderplatform.local
+      DEFAULT_NOTIFICATION_EMAIL: customer@example.com
+    ports:
+      - "3004:3004"
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3004/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth-db:
+    image: postgres:17-alpine
+    container_name: orderplatform-auth-db
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: auth_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+
+  order-db:
+    image: postgres:17-alpine
+    container_name: orderplatform-order-db
+    environment:
+      POSTGRES_DB: order_db
+      POSTGRES_USER: order_user
+      POSTGRES_PASSWORD: order_password
+    ports:
+      - "5434:5432"
+    volumes:
+      - order-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order_user -d order_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  payment-db:
+    image: postgres:17-alpine
+    container_name: orderplatform-payment-db
+    environment:
+      POSTGRES_DB: payment_db
+      POSTGRES_USER: payment_user
+      POSTGRES_PASSWORD: payment_password
+    ports:
+      - "5435:5432"
+    volumes:
+      - payment-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payment_user -d payment_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  catalog-db:
+    image: mongo:8
+    container_name: orderplatform-catalog-db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: catalog_user
+      MONGO_INITDB_ROOT_PASSWORD: catalog_password
+      MONGO_INITDB_DATABASE: catalog_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - catalog-db-data:/data/db
+
+  notification-db:
+    image: postgres:17-alpine
+    container_name: orderplatform-notification-db
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: notification_user
+      POSTGRES_PASSWORD: notification_password
+    ports:
+      - "5436:5432"
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notification_user -d notification_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: orderplatform-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: orderplatform
+      RABBITMQ_DEFAULT_PASS: orderplatform
+      RABBITMQ_DEFAULT_VHOST: /
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: orderplatform-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  auth-db-data:
+  order-db-data:
+  payment-db-data:
+  catalog-db-data:
+  notification-db-data:
+  rabbitmq-data:
