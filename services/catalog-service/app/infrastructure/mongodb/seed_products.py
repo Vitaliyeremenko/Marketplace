@@ -1,23 +1,20 @@
-from app.domain.entities.product import Product
+from app.api.dto.product_dto import CreateProductDto
 from app.infrastructure.mongodb.client import get_products_collection
 
 DEFAULT_PRODUCTS = [
-    Product(
-        id="product-1",
+    CreateProductDto(
         name="Mechanical Keyboard",
         price=129.99,
         currency="USD",
         in_stock=20,
     ),
-    Product(
-        id="product-2",
+    CreateProductDto(
         name="Wireless Mouse",
         price=49.99,
         currency="USD",
         in_stock=35,
     ),
-    Product(
-        id="product-3",
+    CreateProductDto(
         name="USB-C Dock",
         price=89.5,
         currency="USD",
@@ -35,13 +32,7 @@ async def seed_products() -> None:
 
     await collection.insert_many(
         [
-            {
-                "_id": product.id,
-                "name": product.name,
-                "price": product.price,
-                "currency": product.currency,
-                "in_stock": product.in_stock,
-            }
+            product.model_dump()
             for product in DEFAULT_PRODUCTS
         ]
     )

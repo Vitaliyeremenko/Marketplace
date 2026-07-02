@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, Path, status
 
 from app.api.dependencies import get_product_service
+from app.api.dto.product_dto import CreateProductDto, UpdateProductDto
 from app.application.product_service import ProductService
 from app.domain.entities.product import Product
 
@@ -21,9 +22,29 @@ async def get_product(
     product_id: Annotated[str, Path(min_length=1)],
     product_service: Annotated[ProductService, Depends(get_product_service)],
 ):
-    product = await product_service.get_product(product_id)
+    return await product_service.get_product(product_id)
 
-    if product is None:
-        raise HTTPException(status_code=404, detail=f"Product {product_id} was not found")
 
-    return product
+@router.post("", response_model=Product)
+async def post_product(
+    product: CreateProductDto,
+    product_service: Annotated[ProductService, Depends(get_product_service)],
+):
+    return await product_service.create_product(product)
+
+
+@router.put("/{product_id}", response_model=Product)
+async def put_product(
+    product_id: Annotated[str, Path(min_length=1)],
+    product: UpdateProductDto,
+    product_service: Annotated[ProductService, Depends(get_product_service)],
+):
+    return await product_service.update_product(product_id, product)
+
+
+@router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_product(
+    product_id: Annotated[str, Path(min_length=1)],
+    product_service: Annotated[ProductService, Depends(get_product_service)],
+):
+    await product_service.delete_product(product_id)
