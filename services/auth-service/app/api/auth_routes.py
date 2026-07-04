@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel
 
 from app.api.dependencies import get_auth_service
@@ -32,13 +32,10 @@ async def login(
     payload: LoginRequest,
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ):
-    try:
-        user, access_token, expires_at = await auth_service.login(payload.username, payload.password)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password",
-        ) from error
+    user, access_token, expires_at = await auth_service.login(
+        payload.username,
+        payload.password,
+    )
 
     return LoginResponse(
         accessToken=access_token,
@@ -54,27 +51,6 @@ def logout(
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
     authorization: Annotated[str | None, Header()] = None,
 ):
-    token = _extract_bearer_token(authorization)
-    try:
-        auth_service.logout(token)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(error),
-        ) from error
+    token = auth_service.extract_bearer_token(authorization)
+    auth_service.logout(token)
     return LogoutResponse(status="logged_out")
-
-
-def _extract_bearer_token(authorization: str | None) -> str:
-    if not authorization:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing Authorization header",
-        )
-    scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Expected Bearer token",
-        )
-    return token

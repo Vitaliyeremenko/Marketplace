@@ -9,7 +9,7 @@ from app.application.jwt_service import JwtService
 from app.application.password_service import PasswordService
 from app.application.user_service import UserService
 from app.infrastructure.postgres.database import async_session_factory
-from app.infrastructure.postgres.user_repository import PostgresUserRepository
+from app.domain.repositories.user_repository import PostgresUserRepository
 
 
 @lru_cache
