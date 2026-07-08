@@ -1,4 +1,4 @@
-from app.api.dto.user_dto import UserResponseDto
+from app.api.dto.user_dto import CreateUserDto, UpdateUserDto, UserResponseDto
 from app.application.password_service import PasswordService
 from app.domain.entities.user import User
 from app.domain.exceptions import UserNotFoundError
@@ -14,17 +14,12 @@ class UserService:
         self.repository = repository
         self.password_service = password_service or PasswordService()
 
-    async def create_user(
-        self,
-        username: str,
-        password: str,
-        roles: tuple[str, ...] = ("customer",),
-    ) -> UserResponseDto:
-        password_hash = self.password_service.hash_password(password)
+    async def create_user(self, payload: CreateUserDto) -> UserResponseDto:
+        password_hash = self.password_service.hash_password(payload.password)
         user = await self.repository.create(
-            username=username,
+            username=payload.username,
             password_hash=password_hash,
-            roles=roles,
+            roles=tuple(payload.roles),
         )
         return self.to_response(user)
 
@@ -38,23 +33,16 @@ class UserService:
             raise UserNotFoundError(user_id=user_id)
         return self.to_response(user)
 
-    async def update_user(
-        self,
-        user_id: str,
-        username: str | None = None,
-        password: str | None = None,
-        roles: tuple[str, ...] | None = None,
-        is_active: bool | None = None,
-    ) -> UserResponseDto:
+    async def update_user(self, user_id: str, payload: UpdateUserDto) -> UserResponseDto:
         password_hash = None
-        if password is not None:
-            password_hash = self.password_service.hash_password(password)
+        if payload.password is not None:
+            password_hash = self.password_service.hash_password(payload.password)
         user = await self.repository.update(
             user_id=user_id,
-            username=username,
+            username=payload.username,
             password_hash=password_hash,
-            roles=roles,
-            is_active=is_active,
+            roles=tuple(payload.roles) if payload.roles is not None else None,
+            is_active=payload.isActive,
         )
         return self.to_response(user)
 

@@ -4,10 +4,12 @@ from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.account_profile_service import AdministratorService, BuyerService, SellerService
 from app.application.auth_service import AuthService
 from app.application.jwt_service import JwtService
 from app.application.password_service import PasswordService
 from app.application.user_service import UserService
+from app.domain.repositories.account_profile_repository import AccountProfileRepository
 from app.infrastructure.postgres.database import async_session_factory
 from app.domain.repositories.user_repository import PostgresUserRepository
 
@@ -46,6 +48,33 @@ async def get_user_service() -> AsyncGenerator[UserService, None]:
     async with async_session_factory() as session:
         repository = PostgresUserRepository(session=session)
         yield UserService(
+            repository=repository,
+            password_service=get_password_service(),
+        )
+
+
+async def get_seller_service() -> AsyncGenerator[SellerService, None]:
+    async with async_session_factory() as session:
+        repository = AccountProfileRepository(session=session)
+        yield SellerService(
+            repository=repository,
+            password_service=get_password_service(),
+        )
+
+
+async def get_buyer_service() -> AsyncGenerator[BuyerService, None]:
+    async with async_session_factory() as session:
+        repository = AccountProfileRepository(session=session)
+        yield BuyerService(
+            repository=repository,
+            password_service=get_password_service(),
+        )
+
+
+async def get_administrator_service() -> AsyncGenerator[AdministratorService, None]:
+    async with async_session_factory() as session:
+        repository = AccountProfileRepository(session=session)
+        yield AdministratorService(
             repository=repository,
             password_service=get_password_service(),
         )

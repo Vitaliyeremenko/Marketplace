@@ -14,11 +14,7 @@ async def create_user(
     payload: CreateUserDto,
     user_service: Annotated[UserService, Depends(get_user_service)],
 ):
-    return await user_service.create_user(
-        username=payload.username,
-        password=payload.password,
-        roles=tuple(payload.roles),
-    )
+    return await user_service.create_user(payload)
 
 
 @router.get("", response_model=list[UserResponseDto])
@@ -42,13 +38,7 @@ async def update_user(
     payload: UpdateUserDto,
     user_service: Annotated[UserService, Depends(get_user_service)],
 ):
-    return await user_service.update_user(
-        user_id=user_id,
-        username=payload.username,
-        password=payload.password,
-        roles=tuple(payload.roles) if payload.roles is not None else None,
-        is_active=payload.isActive,
-    )
+    return await user_service.update_user(user_id, payload)
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
