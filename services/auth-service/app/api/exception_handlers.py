@@ -2,9 +2,15 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app.domain.exceptions import (
+    AdministratorAlreadyExistsError,
+    AdministratorNotFoundError,
+    BuyerAlreadyExistsError,
+    BuyerNotFoundError,
     InvalidBearerTokenError,
     InvalidPasswordError,
     MissingAuthorizationHeaderError,
+    SellerAlreadyExistsError,
+    SellerNotFoundError,
     UserAlreadyExistsError,
     UserCannotLoginError,
     UserNotFoundError,
@@ -74,4 +80,64 @@ async def invalid_password_handler(
     return JSONResponse(
         status_code=401,
         content={"message": str(exc)},
+    )
+
+
+async def seller_already_exists_handler(
+        request: Request,
+        exc: SellerAlreadyExistsError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={"message": str(exc), "username": exc.username}
+    )
+
+
+async def seller_not_found_handler(
+        request: Request,
+        exc: SellerNotFoundError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"message": str(exc), "seller_id": exc.seller_id}
+    )
+
+
+async def buyer_already_exists_handler(
+        request: Request,
+        exc: BuyerAlreadyExistsError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={"message": str(exc), "username": exc.username}
+    )
+
+
+async def buyer_not_found_handler(
+        request: Request,
+        exc: BuyerNotFoundError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"message": str(exc), "buyer_id": exc.buyer_id}
+    )
+
+
+async def administrator_already_exists_handler(
+        request: Request,
+        exc: AdministratorAlreadyExistsError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={"message": str(exc), "username": exc.username}
+    )
+
+
+async def administrator_not_found_handler(
+        request: Request,
+        exc: AdministratorNotFoundError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"message": str(exc), "administrator_id": exc.administrator_id}
     )
