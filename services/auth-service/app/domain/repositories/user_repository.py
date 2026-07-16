@@ -2,19 +2,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities.user import User
-from app.domain.exceptions import UserAlreadyExistsError, UserNotFoundError
 from app.infrastructure.postgres.models import UserModel
 
 
 class PostgresUserRepository:
-    def __init__(self, session: AsyncSession):
-        self.session = session
-
-    async def create(self, username: str, password_hash: str, roles: tuple[str, ...]) -> User:
-        existing = await self.get_by_username(username)
-        if existing is not None:
-            raise UserAlreadyExistsError(username=username)
-
+    async def create(
+        self,
+        session: AsyncSession,
+        username: str,
+        password_hash: str,
+        roles: tuple[str, ...],
+    ) -> UserModel:
         model = UserModel(
             id=User.new_id(),
             username=username,
@@ -22,52 +20,56 @@ class PostgresUserRepository:
             roles=self._roles_to_storage(roles),
             is_active=True,
         )
-        self.session.add(model)
-        await self.session.commit()
-        await self.session.refresh(model)
-        return self._to_entity(model)
+        session.add(model)
+        return model
 
-    async def list(self) -> list[User]:
-        result = await self.session.execute(select(UserModel).order_by(UserModel.created_at))
-        return [self._to_entity(model) for model in result.scalars().all()]
+    async def list(self, session: AsyncSession) -> list[User]:
+        result = await session.execute(select(UserModel).order_by(UserModel.created_at))
+        return [self.to_entity(model) for model in result.scalars().all()]
 
-    async def get(self, user_id: str) -> User | None:
-        model = await self.session.get(UserModel, user_id)
+    async def get(self, session: AsyncSession, user_id: str) -> User | None:
+        model = await session.get(UserModel, user_id)
         if model is None:
             return None
-        return self._to_entity(model)
+        return self.to_entity(model)
 
-    async def get_by_username(self, username: str) -> User | None:
-        result = await self.session.execute(
+    async def get_by_username(
+        self,
+        session: AsyncSession,
+        username: str,
+    ) -> User | None:
+        result = await session.execute(
             select(UserModel).where(UserModel.username == username)
         )
         model = result.scalar_one_or_none()
         if model is None:
             return None
-        return self._to_entity(model)
+        return self.to_entity(model)
 
-    async def get_password_hash_by_username(self, username: str) -> str | None:
-        result = await self.session.execute(
+    async def get_password_hash_by_username(
+        self,
+        session: AsyncSession,
+        username: str,
+    ) -> str | None:
+        result = await session.execute(
             select(UserModel.password_hash).where(UserModel.username == username)
         )
         return result.scalar_one_or_none()
 
     async def update(
         self,
+        session: AsyncSession,
         user_id: str,
         username: str | None = None,
         password_hash: str | None = None,
         roles: tuple[str, ...] | None = None,
         is_active: bool | None = None,
-    ) -> User:
-        model = await self.session.get(UserModel, user_id)
+    ) -> UserModel | None:
+        model = await session.get(UserModel, user_id)
         if model is None:
-            raise UserNotFoundError(user_id=user_id)
+            return None
 
         if username is not None and username != model.username:
-            existing = await self.get_by_username(username)
-            if existing is not None:
-                raise UserAlreadyExistsError(username=username)
             model.username = username
         if password_hash is not None:
             model.password_hash = password_hash
@@ -75,17 +77,14 @@ class PostgresUserRepository:
             model.roles = self._roles_to_storage(roles)
         if is_active is not None:
             model.is_active = is_active
+        return model
 
-        await self.session.commit()
-        await self.session.refresh(model)
-        return self._to_entity(model)
-
-    async def delete(self, user_id: str) -> None:
-        model = await self.session.get(UserModel, user_id)
+    async def delete(self, session: AsyncSession, user_id: str) -> bool:
+        model = await session.get(UserModel, user_id)
         if model is None:
-            raise UserNotFoundError(user_id=user_id)
-        await self.session.delete(model)
-        await self.session.commit()
+            return False
+        await session.delete(model)
+        return True
 
     @staticmethod
     def _roles_to_storage(roles: tuple[str, ...]) -> str:
@@ -95,7 +94,7 @@ class PostgresUserRepository:
     def _roles_from_storage(roles: str) -> tuple[str, ...]:
         return tuple(role for role in roles.split(",") if role)
 
-    def _to_entity(self, model: UserModel) -> User:
+    def to_entity(self, model: UserModel) -> User:
         return User(
             id=model.id,
             username=model.username,

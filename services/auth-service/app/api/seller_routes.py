@@ -10,7 +10,10 @@ router = APIRouter(prefix="/sellers", tags=["sellers"])
 
 
 @router.post("", response_model=SellerResponseDto, status_code=status.HTTP_201_CREATED)
-async def create_seller(payload: CreateSellerDto, seller_service: Annotated[SellerService, Depends(get_seller_service)]):
+async def create_seller(
+        payload: CreateSellerDto,
+        seller_service: Annotated[SellerService, Depends(get_seller_service)]
+):
     return await seller_service.create_seller(payload)
 
 
@@ -20,15 +23,25 @@ async def list_sellers(seller_service: Annotated[SellerService, Depends(get_sell
 
 
 @router.get("/{seller_id}", response_model=SellerResponseDto)
-async def get_seller(seller_id: str, seller_service: Annotated[SellerService, Depends(get_seller_service)]):
+async def get_seller(
+        seller_id: str,
+        seller_service: Annotated[SellerService, Depends(get_seller_service)]
+):
     return await seller_service.get_seller(seller_id)
 
 
 @router.patch("/{seller_id}", response_model=SellerResponseDto)
-async def update_seller(seller_id: str, payload: UpdateSellerDto, seller_service: Annotated[SellerService, Depends(get_seller_service)]):
+async def update_seller(
+        seller_id: str,
+        payload: UpdateSellerDto,
+        seller_service: Annotated[SellerService, Depends(get_seller_service)]
+):
     return await seller_service.update_seller(seller_id, payload)
 
 
 @router.delete("/{seller_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_seller(seller_id: str, seller_service: Annotated[SellerService, Depends(get_seller_service)]):
+async def delete_seller(
+        seller_id: str,
+        seller_service: Annotated[SellerService, Depends(get_seller_service)]
+):
     await seller_service.delete_seller(seller_id)

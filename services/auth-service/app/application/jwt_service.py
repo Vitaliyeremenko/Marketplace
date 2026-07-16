@@ -19,6 +19,7 @@ class JwtService:
         issued_at = datetime.now(UTC)
         expires_at = issued_at + timedelta(seconds=self.ttl_seconds)
         token_id = secrets.token_urlsafe(16)
+
         payload = {
             "iss": self.issuer,
             "aud": self.audience,
@@ -30,6 +31,7 @@ class JwtService:
             "jti": token_id,
             "typ": "access",
         }
+
         return self._encode(payload), expires_at, token_id
 
     def revoke(self, token_id: str) -> None:
@@ -40,11 +42,13 @@ class JwtService:
         signed_part = f"{header_b64}.{payload_b64}".encode("ascii")
         expected_signature = self._sign(signed_part)
         actual_signature = self._base64url_decode(signature_b64)
+
         if not hmac.compare_digest(expected_signature, actual_signature):
             raise ValueError("Invalid token signature")
 
         payload = json.loads(self._base64url_decode(payload_b64))
         now = int(datetime.now(UTC).timestamp())
+
         if payload.get("exp", 0) < now:
             raise ValueError("Token expired")
         if payload.get("iss") != self.issuer or payload.get("aud") != self.audience:

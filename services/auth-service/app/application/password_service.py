@@ -25,12 +25,14 @@ class PasswordService:
         algorithm, iterations, salt, expected_digest = password_hash.split(":")
         if algorithm != self.algorithm:
             return False
+
         digest = hashlib.pbkdf2_hmac(
             "sha256",
             password.encode("utf-8"),
             self._decode(salt),
             int(iterations),
         )
+
         return hmac.compare_digest(self._encode(digest), expected_digest)
 
     def _derive(self, password: str, salt: bytes) -> bytes:
